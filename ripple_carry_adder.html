@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>4-bit Ripple Carry Adder</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f5f5f3; color: #1a1a18; display: flex; justify-content: center; padding: 2rem 1rem; min-height: 100vh; }
+  .card { background: #fff; border-radius: 16px; border: 0.5px solid #d3d1c7; padding: 2rem; max-width: 600px; width: 100%; }
+  h1 { font-size: 18px; font-weight: 500; margin-bottom: 1.5rem; color: #1a1a18; }
+  .fa-body {
+    width: 72px; height: 56px; border-radius: 10px;
+    border: 1.5px solid #d3d1c7;
+    background: #f5f5f3;
+    display: flex; align-items: center; justify-content: center;
+    flex-direction: column; font-size: 13px; font-weight: 500;
+    color: #5f5e5a;
+    transition: border-color .3s, background .3s, color .3s;
+  }
+  .fa-body.active { border-color: #185FA5; background: #E6F1FB; color: #0C447C; }
+  .bit-box {
+    width: 72px; height: 36px; border-radius: 8px;
+    border: 1px solid #d3d1c7;
+    background: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; font-weight: 500; font-family: monospace;
+    color: #1a1a18;
+  }
+  .bit-val { font-size: 18px; font-weight: 500; width: 72px; text-align: center; font-family: monospace; color: #b4b2a9; }
+  .bit-val.out { color: #085041; }
+  .carry-line { height: 2px; background: #d3d1c7; border-radius: 1px; transition: background .3s; width: 72px; }
+  .carry-line.hi { background: #378ADD; }
+  .carry-val { font-size: 11px; color: #b4b2a9; text-align: center; transition: color .3s; font-family: monospace; }
+  .carry-val.hi { color: #185FA5; font-weight: 500; }
+  .col { display: flex; flex-direction: column; align-items: center; width: 72px; }
+  .gap { width: 8px; flex-shrink: 0; }
+  .row-wrap { display: flex; align-items: center; gap: 8px; }
+  .row-label { font-size: 13px; font-weight: 500; width: 40px; text-align: right; padding-right: 8px; flex-shrink: 0; color: #5f5e5a; }
+  .step-btn { padding: 6px 18px; border-radius: 8px; border: 1px solid #d3d1c7; background: #f5f5f3; font-size: 13px; font-weight: 500; cursor: pointer; color: #1a1a18; transition: background .15s; }
+  .step-btn:hover { background: #e8e6df; }
+  .step-btn.primary { border-color: #185FA5; background: #E6F1FB; color: #0C447C; }
+  .step-btn:disabled { opacity: 0.4; cursor: default; }
+  .explain { font-size: 13px; color: #5f5e5a; min-height: 40px; text-align: center; line-height: 1.6; }
+  .num-input {
+    width: 80px; height: 40px; border-radius: 8px; text-align: center;
+    border: 1px solid #d3d1c7; background: #fff;
+    font-size: 22px; font-weight: 500; font-family: monospace;
+    color: #1a1a18;
+  }
+  .num-input:focus { outline: none; border-color: #185FA5; }
+  .err { color: #A32D2D; font-size: 12px; min-height: 16px; text-align: center; }
+  .circuit { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 8px; }
+  .inputs-row { display: flex; justify-content: center; align-items: flex-end; gap: 16px; margin-bottom: 20px; }
+  .inputs-row .lbl { font-size: 12px; color: #888780; margin-bottom: 4px; }
+  .inputs-row .val { font-size: 26px; font-weight: 500; font-family: monospace; letter-spacing: 2px; min-width: 80px; text-align: center; }
+  .inputs-row .sub { font-size: 12px; color: #888780; }
+  .op { font-size: 26px; font-weight: 300; color: #888780; padding-bottom: 6px; }
+  .controls { display: flex; justify-content: center; gap: 12px; margin-top: 8px; }
+  .bit-lbl { font-size: 11px; color: #888780; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>4-bit ripple carry adder</h1>
+
+  <!-- Decimal inputs -->
+  <div class="inputs-row">
+    <div style="text-align:center;">
+      <div class="lbl">A (0–15)</div>
+      <input class="num-input" id="inpA" type="number" min="0" max="15" value="7" oninput="onInput()"/>
+    </div>
+    <div class="op">+</div>
+    <div style="text-align:center;">
+      <div class="lbl">B (0–15)</div>
+      <input class="num-input" id="inpB" type="number" min="0" max="15" value="5" oninput="onInput()"/>
+    </div>
+    <div class="op">=</div>
+    <div style="text-align:center;">
+      <div class="lbl">Result</div>
+      <div id="dispR" class="val" style="color:#888780;">????</div>
+      <div id="dispRdec" class="sub">= ?</div>
+    </div>
+  </div>
+  <div id="errMsg" class="err"></div>
+
+  <!-- Circuit -->
+  <div class="circuit">
+    <!-- A row -->
+    <div class="row-wrap">
+      <div class="row-label">A</div>
+      <div class="col"><div id="ab3" class="bit-box">0</div></div><div class="gap"></div>
+      <div class="col"><div id="ab2" class="bit-box">1</div></div><div class="gap"></div>
+      <div class="col"><div id="ab1" class="bit-box">1</div></div><div class="gap"></div>
+      <div class="col"><div id="ab0" class="bit-box">1</div></div>
+    </div>
+    <!-- B row -->
+    <div class="row-wrap">
+      <div class="row-label">B</div>
+      <div class="col"><div id="bb3" class="bit-box">0</div></div><div class="gap"></div>
+      <div class="col"><div id="bb2" class="bit-box">1</div></div><div class="gap"></div>
+      <div class="col"><div id="bb1" class="bit-box">0</div></div><div class="gap"></div>
+      <div class="col"><div id="bb0" class="bit-box">1</div></div>
+    </div>
+    <!-- Cin row -->
+    <div class="row-wrap">
+      <div class="row-label" style="color:#185FA5;">Cin</div>
+      <div class="col"><div id="cl32" class="carry-line"></div><div id="cv32" class="carry-val">0</div></div><div class="gap"></div>
+      <div class="col"><div id="cl21" class="carry-line"></div><div id="cv21" class="carry-val">0</div></div><div class="gap"></div>
+      <div class="col"><div id="cl10" class="carry-line"></div><div id="cv10" class="carry-val">0</div></div><div class="gap"></div>
+      <div class="col"><div class="carry-line"></div><div class="carry-val">0</div></div>
+    </div>
+    <!-- FA row -->
+    <div class="row-wrap" style="margin-top:4px;">
+      <div class="row-label"></div>
+      <div class="col"><div id="fa3" class="fa-body">FA<span style="font-size:10px;">bit 3</span></div></div><div class="gap"></div>
+      <div class="col"><div id="fa2" class="fa-body">FA<span style="font-size:10px;">bit 2</span></div></div><div class="gap"></div>
+      <div class="col"><div id="fa1" class="fa-body">FA<span style="font-size:10px;">bit 1</span></div></div><div class="gap"></div>
+      <div class="col"><div id="fa0" class="fa-body">FA<span style="font-size:10px;">bit 0</span></div></div>
+    </div>
+    <!-- Sum row -->
+    <div class="row-wrap" style="margin-top:4px;">
+      <div class="row-label" style="color:#085041;">=</div>
+      <div class="col"><span id="sbit3" class="bit-val">?</span></div><div class="gap"></div>
+      <div class="col"><span id="sbit2" class="bit-val">?</span></div><div class="gap"></div>
+      <div class="col"><span id="sbit1" class="bit-val">?</span></div><div class="gap"></div>
+      <div class="col"><span id="sbit0" class="bit-val">?</span></div>
+    </div>
+    <!-- Bit labels -->
+    <div class="row-wrap">
+      <div class="row-label"></div>
+      <div class="col"><span class="bit-lbl">bit 3</span></div><div class="gap"></div>
+      <div class="col"><span class="bit-lbl">bit 2</span></div><div class="gap"></div>
+      <div class="col"><span class="bit-lbl">bit 1</span></div><div class="gap"></div>
+      <div class="col"><span class="bit-lbl">bit 0 (LSB)</span></div>
+    </div>
+  </div>
+
+  <!-- Explanation -->
+  <div id="explain" class="explain" style="margin:16px auto;max-width:440px;">
+    Enter A and B, then press "Next step" to walk through each bit right to left.
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <button class="step-btn" onclick="reset()">Reset</button>
+    <button id="nextBtn" class="step-btn primary" onclick="nextStep()">Next step →</button>
+  </div>
+</div>
+
+<script>
+var step = 0, A = [], B = [], carries = [0,0,0,0], sums = ['?','?','?','?'], valid = true;
+
+function toBits(n) { return [(n>>0)&1,(n>>1)&1,(n>>2)&1,(n>>3)&1]; }
+
+function onInput() {
+  var va = parseInt(document.getElementById('inpA').value);
+  var vb = parseInt(document.getElementById('inpB').value);
+  var err = '';
+  if (isNaN(va)||va<0||va>15) err = 'A must be 0–15';
+  else if (isNaN(vb)||vb<0||vb>15) err = 'B must be 0–15';
+  document.getElementById('errMsg').textContent = err;
+  valid = err === '';
+  if (valid) {
+    A = toBits(va); B = toBits(vb);
+    for (var i=0;i<4;i++) {
+      document.getElementById('ab'+i).textContent = A[i];
+      document.getElementById('bb'+i).textContent = B[i];
+    }
+  }
+  resetState();
+}
+
+function resetState() {
+  step = 0; carries = [0,0,0,0]; sums = ['?','?','?','?'];
+  ['cl10','cl21','cl32'].forEach(function(id){ document.getElementById(id).classList.remove('hi'); });
+  ['cv10','cv21','cv32'].forEach(function(id){ var el=document.getElementById(id); el.textContent='0'; el.className='carry-val'; });
+  for (var i=0;i<4;i++) {
+    document.getElementById('fa'+i).classList.remove('active');
+    var s=document.getElementById('sbit'+i); s.textContent='?'; s.className='bit-val';
+  }
+  document.getElementById('dispR').textContent='????';
+  document.getElementById('dispR').style.color='#888780';
+  document.getElementById('dispRdec').textContent='= ?';
+  document.getElementById('explain').textContent='Enter A and B, then press "Next step" to walk through each bit right to left.';
+  var nb=document.getElementById('nextBtn'); nb.disabled=false; nb.style.opacity='1';
+}
+
+function reset() {
+  document.getElementById('inpA').value=7;
+  document.getElementById('inpB').value=5;
+  A=toBits(7); B=toBits(5); valid=true;
+  document.getElementById('errMsg').textContent='';
+  for (var i=0;i<4;i++) {
+    document.getElementById('ab'+i).textContent=A[i];
+    document.getElementById('bb'+i).textContent=B[i];
+  }
+  resetState();
+}
+
+function nextStep() {
+  if (!valid||step>=4) return;
+  var i=step, cin=carries[i]||0;
+  var s=A[i]^B[i]^cin, cout=(A[i]&B[i])|((A[i]^B[i])&cin);
+  carries[i+1]=cout; sums[i]=s;
+  document.getElementById('fa'+i).classList.add('active');
+  var sb=document.getElementById('sbit'+i); sb.textContent=s; sb.className='bit-val out';
+  if (i<3&&cout) {
+    document.getElementById(['cl10','cl21','cl32'][i]).classList.add('hi');
+    var cv=document.getElementById(['cv10','cv21','cv32'][i]); cv.textContent='1'; cv.className='carry-val hi';
+  }
+  var txt=['Bit 0 (LSB)','Bit 1','Bit 2','Bit 3 (MSB)'][i]+': A='+A[i]+', B='+B[i]+', Cin='+cin+' → '+(A[i]+B[i]+cin)+' → Sum='+s+', Cout='+cout+(i<3&&cout?' — carry ripples left.':i===3?'.':'');
+  document.getElementById('explain').textContent=txt;
+  step++;
+  if (step===4) {
+    var r=''+sums[3]+sums[2]+sums[1]+sums[0];
+    var dec=sums[3]*8+sums[2]*4+sums[1]*2+sums[0];
+    var va=parseInt(document.getElementById('inpA').value), vb=parseInt(document.getElementById('inpB').value);
+    document.getElementById('dispR').textContent=r;
+    document.getElementById('dispR').style.color='#085041';
+    document.getElementById('dispRdec').textContent='= '+dec+' '+(dec===va+vb?'✓':'(overflow!)');
+    var nb=document.getElementById('nextBtn'); nb.disabled=true; nb.style.opacity='0.4';
+  }
+}
+
+onInput();
+</script>
+</body>
+</html>
